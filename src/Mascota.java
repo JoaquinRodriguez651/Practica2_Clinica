@@ -83,8 +83,15 @@ public class Mascota implements Serializable {
      *
      * @param hoy fecha actual, no anterior al nacimiento
      * @return años cumplidos
+     * @throws ArgumentoException si hoy es null o es anterior al nacimiento
      */
-    public int getEdad(LocalDate hoy) {
+    public int getEdad(LocalDate hoy) throws ArgumentoException {
+        if (hoy == null) {
+            throw new ArgumentoException("La fecha de hoy no puede ser null");
+        }
+        if (hoy.isBefore(nacimiento)) {
+            throw new ArgumentoException("La fecha de hoy no puede ser anterior al nacimiento");
+        }
         int edad = hoy.getYear() - nacimiento.getYear();
         // si este año todavía no ha llegado su cumpleaños, tiene uno menos
         if (nacimiento.plusYears(edad).isAfter(hoy)) {

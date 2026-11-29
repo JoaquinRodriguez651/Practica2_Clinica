@@ -145,6 +145,18 @@ void pruebasEdad() throws Exception {
             luna().getEdad(HOY) == 1 && kiwi().getEdad(HOY) == 2);
     comprobar("Una mascota nacida hoy tiene 0 años",
             new Mascota("M009", "Bebé", "Eva Gil", Especie.GATO, HOY, 300).getEdad(HOY) == 0);
+    try {
+        toby().getEdad(null);
+        comprobar("getEdad con fecha null", false);
+    } catch (ArgumentoException e) {
+        comprobar("getEdad con fecha null (" + e.getMessage() + ")", true);
+    }
+    try {
+        toby().getEdad(LocalDate.of(2018, 1, 1));
+        comprobar("getEdad con una fecha anterior al nacimiento", false);
+    } catch (ArgumentoException e) {
+        comprobar("getEdad con una fecha anterior al nacimiento (" + e.getMessage() + ")", true);
+    }
 }
 
 void pruebasHorarioClinica() {
