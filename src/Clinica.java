@@ -1,13 +1,15 @@
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 
 /**
- * Clínica veterinaria. De momento solo tiene su horario, que necesitan los
- * veterinarios y las citas; el resto de la clínica se añade en el hito 3.
+ * Clínica veterinaria: sus veterinarios, las mascotas de los clientes y el
+ * historial de citas terminadas. Las citas pendientes están en la agenda de
+ * cada veterinario. Antes de tocar una agenda, la clínica comprueba sus normas.
  *
  * @author Joaquín Rodríguez, Mario Cancela, Antonio Cano, Nicolas Zippold
- * @version 1.0
+ * @version 2.0
  */
 public class Clinica {
 
@@ -15,6 +17,32 @@ public class Clinica {
     public static final LocalTime APERTURA = LocalTime.of(9, 0);
     /** Hora de cierre, de lunes a sábado. */
     public static final LocalTime CIERRE = LocalTime.of(20, 0);
+
+    private final String nombre;
+    private ArrayList<Veterinario> veterinarios;
+    private ArrayList<Mascota> mascotas;
+    private ArrayList<CitaVeterinaria> historial;
+
+    /**
+     * Crea una clínica sin veterinarios, sin mascotas y sin historial.
+     *
+     * @param nombre nombre de la clínica
+     * @throws ArgumentoException si el nombre es null o está vacío
+     */
+    public Clinica(String nombre) throws ArgumentoException {
+        if (nombre == null || nombre.trim().isEmpty()) {
+            throw new ArgumentoException("El nombre de la clínica no puede estar vacío");
+        }
+        this.nombre = nombre;
+        veterinarios = new ArrayList<>();
+        mascotas = new ArrayList<>();
+        historial = new ArrayList<>();
+    }
+
+    /** @return nombre de la clínica */
+    public String getNombre() {
+        return nombre;
+    }
 
     /**
      * Dice si la clínica abre un día. Cierra los domingos.
@@ -28,5 +56,106 @@ public class Clinica {
             throw new ArgumentoException("La fecha no puede ser null");
         }
         return fecha.getDayOfWeek() != DayOfWeek.SUNDAY;
+    }
+
+    /**
+     * Da de alta un veterinario.
+     *
+     * @param v veterinario nuevo
+     * @throws ArgumentoException si v es null
+     * @throws ClinicaException   si ya hay un veterinario con ese código
+     */
+    public void addVeterinario(Veterinario v) throws ArgumentoException, ClinicaException {
+        if (v == null) {
+            throw new ArgumentoException("El veterinario no puede ser null");
+        }
+        if (buscarVeterinario(v.getCodigo()) != null) {
+            throw new ClinicaException("Ya existe un veterinario con el código " + v.getCodigo());
+        }
+        veterinarios.add(v);
+    }
+
+    /**
+     * Da de alta una mascota.
+     *
+     * @param m mascota nueva
+     * @throws ArgumentoException si m es null
+     * @throws ClinicaException   si ya hay una mascota con ese identificador
+     */
+    public void addMascota(Mascota m) throws ArgumentoException, ClinicaException {
+        if (m == null) {
+            throw new ArgumentoException("La mascota no puede ser null");
+        }
+        if (buscarMascota(m.getId()) != null) {
+            throw new ClinicaException("Ya existe una mascota con el identificador " + m.getId());
+        }
+        mascotas.add(m);
+    }
+
+    /**
+     * Añade al historial una cita ya terminada, sin comprobar las normas. Se usa
+     * al cargar los datos y para preparar escenarios de prueba.
+     *
+     * @param c cita terminada
+     * @throws ArgumentoException si c es null
+     */
+    public void addHistorial(CitaVeterinaria c) throws ArgumentoException {
+        if (c == null) {
+            throw new ArgumentoException("La cita no puede ser null");
+        }
+        historial.add(c);
+    }
+
+    /**
+     * Busca un veterinario por su código, sin distinguir mayúsculas.
+     *
+     * @param codigo código del veterinario
+     * @return el veterinario, o null si no existe
+     * @throws ArgumentoException si el código es null
+     */
+    public Veterinario buscarVeterinario(String codigo) throws ArgumentoException {
+        if (codigo == null) {
+            throw new ArgumentoException("El código no puede ser null");
+        }
+        for (Veterinario v : veterinarios) {
+            if (v.getCodigo().equalsIgnoreCase(codigo)) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Busca una mascota por su identificador, sin distinguir mayúsculas.
+     *
+     * @param id identificador de la mascota
+     * @return la mascota, o null si no existe
+     * @throws ArgumentoException si el identificador es null
+     */
+    public Mascota buscarMascota(String id) throws ArgumentoException {
+        if (id == null) {
+            throw new ArgumentoException("El identificador no puede ser null");
+        }
+        for (Mascota m : mascotas) {
+            if (m.getId().equalsIgnoreCase(id)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /** @return una copia de la lista de veterinarios */
+    public ArrayList<Veterinario> getVeterinarios() {
+        return new ArrayList<>(veterinarios);
+    }
+
+    /** @return una copia de la lista de mascotas, en orden de alta */
+    public ArrayList<Mascota> getMascotas() {
+        return new ArrayList<>(mascotas);
+    }
+
+    /** @return una copia del historial de citas terminadas */
+    public ArrayList<CitaVeterinaria> getHistorial() {
+        return new ArrayList<>(historial);
     }
 }
