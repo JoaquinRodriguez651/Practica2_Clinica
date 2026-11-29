@@ -46,6 +46,9 @@ void mostrarMenu() {
     IO.println(" 6. Cancelar una cita");
     IO.println(" 7. Atender una cita");
     IO.println(" 8. Marcar como no presentada");
+    IO.println(" 9. Buscar el primer hueco");
+    IO.println("10. Ver el historial clínico");
+    IO.println("11. Informe de actividad");
     IO.println(" 0. Guardar y salir");
 }
 
@@ -60,6 +63,9 @@ boolean ejecutar(int opcion) throws ClinicaException, ArgumentoException, IOExce
         case 6 -> cancelarCita();
         case 7 -> atenderCita();
         case 8 -> marcarNoPresentada();
+        case 9 -> buscarHueco();
+        case 10 -> verHistorial();
+        case 11 -> informe();
         case 0 -> {
             GestorFicheros.guardar(clinica, DATOS);
             IO.println("Datos guardados en " + DATOS.resolve(GestorFicheros.FICHERO));
@@ -206,6 +212,46 @@ void marcarNoPresentada() throws ArgumentoException, ClinicaException {
     IO.println("Cita marcada como no presentada: " + cita);
 }
 
+// ---------- opciones 9 a 11 ----------
+
+void buscarHueco() throws ArgumentoException {
+    Especialidad e = elegirEspecialidad();
+    LocalDate fecha = leerFecha("Fecha (dd/mm/aaaa): ");
+    int duracion = leerEntero("Duración en minutos: ");
+    Veterinario v = clinica.veterinarioConPrimerHueco(e, fecha, duracion);
+    if (v == null && !Clinica.abre(fecha)) {
+        IO.println("La clínica cierra los domingos");
+    } else if (v == null) {
+        IO.println("Ningún veterinario tiene un hueco de " + duracion + " min ese día");
+    } else {
+        IO.println("Primer hueco: " + v + " a las " + v.getAgenda().primerHueco(fecha, duracion));
+    }
+}
+
+void verHistorial() throws ArgumentoException, ClinicaException {
+    Mascota m = pedirMascota();
+    boolean hayCitas = false;
+    IO.println("Historial de " + m + ":");
+    for (CitaVeterinaria c : clinica.getHistorial()) {
+        if (c.getMascota().getId().equalsIgnoreCase(m.getId())) {
+            IO.println("  " + fecha(c.getFecha()) + " " + c);
+            hayCitas = true;
+        }
+    }
+    if (!hayCitas) {
+        IO.println("  No tiene citas en el historial");
+    }
+}
+
+void informe() throws ArgumentoException, IOException {
+    LocalDate desde = leerFecha("Desde (dd/mm/aaaa): ");
+    LocalDate hasta = leerFecha("Hasta (dd/mm/aaaa): ");
+    Files.createDirectories(DATOS);
+    Path fichero = DATOS.resolve("informe_" + desde + "_" + hasta + ".txt");
+    GestorFicheros.escribirInforme(clinica, desde, hasta, fichero);
+    IO.println("Informe guardado en " + fichero);
+}
+
 // ---------- pedir datos al usuario ----------
 
 // Lee una línea. Si se cierra la entrada (Ctrl+D), guarda y termina para no quedarse en un bucle
@@ -285,6 +331,14 @@ Especie elegirEspecie() {
         IO.println("  " + (i + 1) + ". " + especies[i].getNombre());
     }
     return especies[leerOpcion("Especie: ", 1, especies.length) - 1];
+}
+
+Especialidad elegirEspecialidad() {
+    Especialidad[] especialidades = Especialidad.values();
+    for (int i = 0; i < especialidades.length; i++) {
+        IO.println("  " + (i + 1) + ". " + especialidades[i]);
+    }
+    return especialidades[leerOpcion("Especialidad: ", 1, especialidades.length) - 1];
 }
 
 Veterinario pedirVeterinario() throws ArgumentoException, ClinicaException {
