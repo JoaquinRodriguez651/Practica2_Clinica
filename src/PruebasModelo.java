@@ -368,6 +368,18 @@ void pruebasNormasCirugia() throws Exception {
             new Cirugia(toby(), v2, MARTES20, LocalTime.of(9, 0), 45, "sutura"));
     debeFallar("Cirugía el domingo 25 (falla una norma común antes que las suyas)",
             new Cirugia(toby(), v2, DOMINGO25, LocalTime.of(9, 0), 60, "sutura"));
+    // comprobarNormasPropias también se puede llamar sola, así que comprueba su argumento
+    CitaVeterinaria[] citas = {
+            new Consulta(toby(), laura(), MARTES20, LocalTime.of(9, 0), "vacuna"),
+            new Cirugia(toby(), v2, MARTES20, LocalTime.of(9, 0), 60, "sutura")};
+    for (CitaVeterinaria c : citas) {
+        try {
+            c.comprobarNormasPropias(null);
+            comprobar(c.getTipo() + ": comprobarNormasPropias con ahora null", false);
+        } catch (ArgumentoException e) {
+            comprobar(c.getTipo() + ": comprobarNormasPropias con ahora null (" + e.getMessage() + ")", true);
+        }
+    }
 }
 
 void pruebasTerminar() throws Exception {

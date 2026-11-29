@@ -81,10 +81,14 @@ public class Cirugia extends CitaVeterinaria {
      * muy tarde a las 14:00 y dura de 30 a 240 minutos en tramos de 30.
      *
      * @param ahora fecha y hora actuales
+     * @throws ArgumentoException si ahora es null
      * @throws ClinicaException si alguna norma no se cumple
      */
     @Override
-    protected void comprobarNormasPropias(LocalDateTime ahora) throws ClinicaException {
+    protected void comprobarNormasPropias(LocalDateTime ahora) throws ArgumentoException, ClinicaException {
+        if (ahora == null) {
+            throw new ArgumentoException("La fecha y hora actuales no pueden ser null");
+        }
         if (!getFecha().isAfter(ahora.toLocalDate())) {
             throw new ClinicaException("Las cirugías se programan como tarde el día anterior");
         }

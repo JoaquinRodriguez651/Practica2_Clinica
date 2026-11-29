@@ -133,13 +133,15 @@ public abstract class CitaVeterinaria extends Cita {
     }
 
     /**
-     * Normas propias de cada tipo de cita. Por defecto no hay ninguna; la
-     * cirugía lo redefine.
-     *
+     * Normas propias de cada tipo de cita. Por defecto no hay ninguna; la cirugia lo redefine
      * @param ahora fecha y hora actuales
-     * @throws ClinicaException si alguna norma no se cumple
+     * @throws ArgumentoException si ahora es null
+     * @throws ClinicaException   si alguna norma no se cumple
      */
-    protected void comprobarNormasPropias(LocalDateTime ahora) throws ClinicaException {
+    protected void comprobarNormasPropias(LocalDateTime ahora) throws ArgumentoException, ClinicaException {
+        if (ahora == null) {
+            throw new ArgumentoException("La fecha y hora actuales no pueden ser null");
+        }
     }
 
     /**
