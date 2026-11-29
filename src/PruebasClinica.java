@@ -22,6 +22,7 @@ void main() {
         pruebasProgramar();
         pruebasDesenlace();
         pruebasPrimerHueco();
+        pruebasFicheros();
     } catch (Exception e) {
         fallos++;
         IO.println("Error inesperado: " + e);
@@ -479,5 +480,115 @@ void pruebasPrimerHueco() throws Exception {
         comprobar("veterinarioConPrimerHueco con duración 0", false);
     } catch (ArgumentoException e) {
         comprobar("veterinarioConPrimerHueco con duración 0 (" + e.getMessage() + ")", true);
+    }
+}
+
+void pruebasFicheros() throws Exception {
+    IO.println("\n--- Guardar y cargar ---");
+    // carpeta temporal del sistema, para no dejar ficheros en el proyecto
+    Path carpeta = Files.createTempDirectory("clinica");
+    Clinica c = escenario();
+    // añadimos una cita pendiente para que también haya citas en las agendas
+    c.programar(consulta(c, "M001", "V1", LocalDate.of(2026, 10, 26), 10, 0, "revisión"), AHORA);
+    GestorFicheros.guardar(c, carpeta);
+    Clinica leida = GestorFicheros.cargar("Clínica Veterinaria", carpeta);
+    comprobar("Se crea clinica.dat", Files.exists(carpeta.resolve(GestorFicheros.FICHERO)));
+    comprobar("La clínica leída tiene los mismos datos", estado(leida).equals(estado(c))
+            && leida.getNombre().equals("Clínica Veterinaria"));
+
+    Mascota toby = leida.buscarMascota("M001");
+    CitaVeterinaria pendiente = leida.citasDe("M001").get(0);
+    boolean mismas = pendiente.getMascota() == toby
+            && pendiente.getVeterinario() == leida.buscarVeterinario("V1");
+    for (CitaVeterinaria cita : leida.getHistorial()) {
+        mismas = mismas && cita.getMascota() == leida.buscarMascota(cita.getMascota().getId())
+                && cita.getVeterinario() == leida.buscarVeterinario(cita.getVeterinario().getCodigo());
+    }
+    comprobar("Tras cargar, cada cita apunta al mismo objeto Mascota (y Veterinario) que las listas", mismas);
+    comprobar("Las citas leídas conservan su tipo",
+            pendiente instanceof Consulta && leida.getHistorial().get(3) instanceof Cirugia);
+
+    try {
+        GestorFicheros.cargar("Clínica Veterinaria", carpeta.resolve("no_existe"));
+        comprobar("cargar sin fichero", false);
+    } catch (IOException e) {
+        comprobar("cargar sin fichero lanza IOException (" + e.getClass().getSimpleName() + ")", true);
+    }
+    // un fichero de objetos que no es una clínica
+    Path otra = Files.createTempDirectory("otra");
+    try (ObjectOutputStream salida = new ObjectOutputStream(
+            new FileOutputStream(otra.resolve(GestorFicheros.FICHERO).toFile()))) {
+        salida.writeObject("esto no es una clínica");
+    }
+    try {
+        GestorFicheros.cargar("Clínica Veterinaria", otra);
+        comprobar("cargar un fichero que no contiene una clínica", false);
+    } catch (ClinicaException e) {
+        comprobar("cargar un fichero que no contiene una clínica (" + e.getMessage() + ")", true);
+    }
+    // listas del tipo correcto pero con objetos que no son los esperados
+    ArrayList<String> textos = new ArrayList<>();
+    textos.add("V1");
+    try (ObjectOutputStream salida = new ObjectOutputStream(
+            new FileOutputStream(otra.resolve(GestorFicheros.FICHERO).toFile()))) {
+        salida.writeObject(textos);
+    }
+    try {
+        GestorFicheros.cargar("Clínica Veterinaria", otra);
+        comprobar("cargar una lista de textos en vez de veterinarios", false);
+    } catch (ClinicaException e) {
+        comprobar("cargar una lista de textos en vez de veterinarios (" + e.getMessage() + ")", true);
+    }
+    // fichero cortado por la mitad (como si se hubiera copiado mal)
+    byte[] bytes = Files.readAllBytes(carpeta.resolve(GestorFicheros.FICHERO));
+    Files.write(otra.resolve(GestorFicheros.FICHERO), Arrays.copyOf(bytes, bytes.length / 2));
+    try {
+        GestorFicheros.cargar("Clínica Veterinaria", otra);
+        comprobar("cargar un fichero cortado", false);
+    } catch (IOException | ClinicaException e) {
+        comprobar("cargar un fichero cortado (" + e.getClass().getSimpleName() + ")", true);
+    }
+    // fichero dañado: cambiamos cada byte, uno cada vez, y cargamos. Puede cargar bien
+    // (si el byte era una letra de un nombre) o dar IOException o ClinicaException,
+    // pero nunca otra excepción que cierre el programa
+    boolean controlado = true;
+    for (int i = 0; i < bytes.length && controlado; i++) {
+        byte[] danado = bytes.clone();
+        danado[i] = (byte) (danado[i] ^ 0xFF);
+        Files.write(otra.resolve(GestorFicheros.FICHERO), danado);
+        try {
+            GestorFicheros.cargar("Clínica Veterinaria", otra);
+        } catch (IOException | ClinicaException e) {
+            // es lo que esperamos
+        } catch (Exception e) {
+            controlado = false;
+            IO.println("       byte " + i + ": " + e);
+        }
+    }
+    comprobar("Cambiando cualquier byte del fichero, cargar solo lanza IOException o ClinicaException",
+            controlado);
+    try {
+        GestorFicheros.guardar(null, carpeta);
+        comprobar("guardar(null, carpeta)", false);
+    } catch (ArgumentoException e) {
+        comprobar("guardar(null, carpeta) (" + e.getMessage() + ")", true);
+    }
+    try {
+        GestorFicheros.guardar(c, null);
+        comprobar("guardar(clinica, null)", false);
+    } catch (ArgumentoException e) {
+        comprobar("guardar(clinica, null) (" + e.getMessage() + ")", true);
+    }
+    try {
+        GestorFicheros.cargar(null, carpeta);
+        comprobar("cargar con nombre null", false);
+    } catch (ArgumentoException e) {
+        comprobar("cargar con nombre null (" + e.getMessage() + ")", true);
+    }
+    try {
+        GestorFicheros.cargar("Clínica Veterinaria", null);
+        comprobar("cargar con directorio null", false);
+    } catch (ArgumentoException e) {
+        comprobar("cargar con directorio null (" + e.getMessage() + ")", true);
     }
 }
