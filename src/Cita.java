@@ -41,7 +41,8 @@ public abstract class Cita implements Serializable {
         if (duracion <= 0) {
             throw new ArgumentoException("La duración debe ser mayor que 0");
         }
-        if (inicio.getHour() * 60 + inicio.getMinute() + duracion >= 1440) {
+        // se resta en vez de sumar para que una duración enorme no desborde el int
+        if (duracion >= 1440 - (inicio.getHour() * 60 + inicio.getMinute())) {
             throw new ArgumentoException("La cita no puede pasar de medianoche");
         }
         this.cliente = cliente;

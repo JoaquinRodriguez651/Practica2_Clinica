@@ -325,7 +325,8 @@ public class Agenda implements Serializable {
     }
 
     private boolean enHorario(int inicio, int duracion) {
-        return inicio >= minutos(apertura) && inicio + duracion <= minutos(cierre);
+        // restamos en vez de sumar: inicio + duracion se desborda si la duración es enorme
+        return inicio >= minutos(apertura) && duracion <= minutos(cierre) - inicio;
     }
 
     // La hora de fin no cuenta: 10:00-11:00 y 11:00-11:45 no se solapan
@@ -353,7 +354,7 @@ public class Agenda implements Serializable {
         if (duracion <= 0) {
             throw new ArgumentoException("La duración debe ser mayor que 0");
         }
-        for (int h = minutos(apertura); h + duracion <= minutos(cierre); h++) {
+        for (int h = minutos(apertura); h <= minutos(cierre) - duracion; h++) {
             if (libre(f, h, duracion, -1)) {
                 return h;
             }

@@ -20,6 +20,7 @@ void main() {
         pruebasPrecondiciones();
         pruebasCasosLimite();
         pruebasSerializable();
+        pruebasDuracionesEnormes();
     } catch (Exception e) {
         fallos++;
         IO.println("Error inesperado: " + e.getMessage());
@@ -384,4 +385,25 @@ void pruebasSerializable() throws Exception {
     comprobar("Una agenda se puede guardar y volver a leer igual",
             copia.toString().equals(agenda.toString()) && copia.getCierre().equals(agenda.getCierre()));
     comprobar("Las citas leídas mantienen su tipo", copia.getCitaEn(0) instanceof CitaPrueba);
+}
+
+// Con Integer.MAX_VALUE, sumar inicio + duracion se desbordaba y daba un número negativo
+void pruebasDuracionesEnormes() throws Exception {
+    IO.println("\n--- Duraciones enormes ---");
+    try {
+        cita("Ana", MARTES20, 23, 0, Integer.MAX_VALUE);
+        comprobar("Cita con duración Integer.MAX_VALUE", false);
+    } catch (ArgumentoException e) {
+        comprobar("Cita con duración Integer.MAX_VALUE (" + e.getMessage() + ")", true);
+    }
+    Agenda agenda = agenda9a14();
+    comprobar("estaLibre y hayHueco con duración Integer.MAX_VALUE dan false",
+            !agenda.estaLibre(MARTES20, LocalTime.of(9, 0), Integer.MAX_VALUE)
+                    && !agenda.hayHueco(MARTES20, Integer.MAX_VALUE));
+    try {
+        agenda.primerHueco(MARTES20, Integer.MAX_VALUE);
+        comprobar("primerHueco con duración Integer.MAX_VALUE", false);
+    } catch (ArgumentoException e) {
+        comprobar("primerHueco con duración Integer.MAX_VALUE (" + e.getMessage() + ")", true);
+    }
 }
