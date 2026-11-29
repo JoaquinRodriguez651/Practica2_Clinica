@@ -21,6 +21,7 @@ void main() {
         pruebasCasosLimite();
         pruebasSerializable();
         pruebasDuracionesEnormes();
+        pruebasUltimoDia();
     } catch (Exception e) {
         fallos++;
         IO.println("Error inesperado: " + e.getMessage());
@@ -405,5 +406,27 @@ void pruebasDuracionesEnormes() throws Exception {
         comprobar("primerHueco con duración Integer.MAX_VALUE", false);
     } catch (ArgumentoException e) {
         comprobar("primerHueco con duración Integer.MAX_VALUE (" + e.getMessage() + ")", true);
+    }
+}
+
+void pruebasUltimoDia() throws Exception {
+    IO.println("\n--- Último día del calendario ---");
+    Agenda agenda = agenda9a14();
+    comprobar("primerDiaConHueco(LocalDate.MAX) con el día libre devuelve LocalDate.MAX",
+            agenda.primerDiaConHueco(LocalDate.MAX, 30).equals(LocalDate.MAX));
+    // ocupamos todo el último día: ya no hay ningún día después donde buscar
+    agenda.reservar(cita("Ana", LocalDate.MAX, 9, 0, 300));
+    String antes = agenda.toString();
+    try {
+        agenda.primerDiaConHueco(LocalDate.MAX, 30);
+        comprobar("primerDiaConHueco(LocalDate.MAX) con el día lleno", false);
+    } catch (ArgumentoException e) {
+        comprobarError("primerDiaConHueco(LocalDate.MAX) con el día lleno", e, agenda, antes);
+    }
+    try {
+        agenda.retrasar("Ana", LocalDate.MAX, Integer.MAX_VALUE);
+        comprobar("retrasar Integer.MAX_VALUE minutos", false);
+    } catch (ArgumentoException e) {
+        comprobarError("retrasar Integer.MAX_VALUE minutos", e, agenda, antes);
     }
 }

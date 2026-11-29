@@ -274,6 +274,10 @@ public class Agenda implements Serializable {
         }
         LocalDate dia = desde;
         while (!hayHueco(dia, d)) {
+            // después de LocalDate.MAX ya no hay más días, plusDays fallaría
+            if (dia.equals(LocalDate.MAX)) {
+                throw new ArgumentoException("No quedan días en el calendario");
+            }
             dia = dia.plusDays(1);
         }
         return dia;
