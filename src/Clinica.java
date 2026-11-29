@@ -1,5 +1,6 @@
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 
@@ -159,6 +160,38 @@ public class Clinica {
         return new ArrayList<>(historial);
     }
 
+    /**
+     * Programa una cita: comprueba que el veterinario y la mascota son de la
+     * clínica, que se cumplen las normas y la reserva en la agenda del veterinario.
+     * Si algo falla, la clínica no cambia.
+     *
+     * @param cita  cita que se quiere programar
+     * @param ahora fecha y hora actuales
+     * @throws ArgumentoException si la cita o ahora son null, o la cita ya está terminada
+     * @throws ClinicaException   con el motivo si no se puede programar
+     */
+    public void programar(CitaVeterinaria cita, LocalDateTime ahora) throws ArgumentoException, ClinicaException {
+        if (cita == null || ahora == null) {
+            throw new ArgumentoException("La cita y la fecha actual no pueden ser null");
+        }
+        if (cita.getResultado() != null) {
+            throw new ArgumentoException("La cita ya está terminada");
+        }
+        // contains compara con equals, que en nuestras clases es "el mismo objeto"
+        if (!veterinarios.contains(cita.getVeterinario())) {
+            throw new ClinicaException("El veterinario " + cita.getVeterinario().getCodigo() + " no es de esta clínica");
+        }
+        if (!mascotas.contains(cita.getMascota())) {
+            throw new ClinicaException("La mascota " + cita.getMascota().getId() + " no es de esta clínica");
+        }
+        cita.comprobarNormas(ahora);
+        try {
+            cita.getVeterinario().getAgenda().reservar(cita);
+        } catch (ArgumentoException e) {
+            // la agenda no la acepta (hueco ocupado o la mascota ya tiene cita ese día)
+            throw new ClinicaException(e.getMessage());
+        }
+    }
 
     /**
      * Citas pendientes de todos los veterinarios entre dos fechas, ambas incluidas.

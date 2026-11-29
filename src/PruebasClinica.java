@@ -19,6 +19,7 @@ void main() {
     try {
         pruebasDatos();
         pruebasConsultasDeCitas();
+        pruebasProgramar();
     } catch (Exception e) {
         fallos++;
         IO.println("Error inesperado: " + e);
@@ -62,6 +63,38 @@ Cirugia cirugia(Clinica c, String idMascota, String codigoVet, LocalDate fecha, 
             LocalTime.of(hora, minuto), duracion, intervencion);
 }
 
+// Todo lo que puede cambiar al programar o terminar citas, en un String:
+// si es igual antes y después, la clínica no ha cambiado
+String estado(Clinica c) {
+    String s = "";
+    for (Veterinario v : c.getVeterinarios()) {
+        s = s + v.getCodigo() + ": " + v.getAgenda() + "\n";
+    }
+    return s + "historial: " + c.getHistorial().size() + ", mascotas: " + c.getMascotas().size();
+}
+
+// La cita se tiene que poder programar
+void debeProgramarse(String descripcion, Clinica c, CitaVeterinaria cita) {
+    try {
+        c.programar(cita, AHORA);
+        comprobar(descripcion, c.citasDe(cita.getMascota().getId()).contains(cita));
+    } catch (Exception e) {
+        comprobar(descripcion + " (" + e.getMessage() + ")", false);
+    }
+}
+
+// La cita no se tiene que poder programar: ClinicaException y la clínica no cambia
+void noDebeProgramarse(String descripcion, Clinica c, CitaVeterinaria cita) {
+    String antes = estado(c);
+    try {
+        c.programar(cita, AHORA);
+        comprobar(descripcion, false);
+    } catch (ClinicaException e) {
+        comprobar(descripcion + " (" + e.getMessage() + ")", estado(c).equals(antes));
+    } catch (Exception e) {
+        comprobar(descripcion + " lanza " + e + " en vez de ClinicaException", false);
+    }
+}
 
 void pruebasDatos() throws Exception {
     IO.println("--- Veterinarios y mascotas ---");
@@ -143,6 +176,7 @@ void pruebasDatos() throws Exception {
         comprobar("buscarMascota(null) (" + e.getMessage() + ")", true);
     }
 }
+
 void pruebasConsultasDeCitas() throws Exception {
     IO.println("\n--- citasEntre, citasDe e historialEntre ---");
     Clinica c = clinicaDeEjemplo();
@@ -211,4 +245,78 @@ void pruebasConsultasDeCitas() throws Exception {
     }
 }
 
+void pruebasProgramar() throws Exception {
+    IO.println("\n--- programar: una prueba que se cumple y otra que falla por norma ---");
+    Clinica c = clinicaDeEjemplo();
+    // domingo
+    debeProgramarse("Consulta el sábado 24", c, consulta(c, "M001", "V1", SABADO24, 10, 0, "cojera"));
+    noDebeProgramarse("Consulta el domingo 25", c, consulta(c, "M002", "V1", DOMINGO25, 10, 0, "revisión"));
+    // horario
+    debeProgramarse("Consulta a las 9:00, justo al abrir", c, consulta(c, "M001", "V1", LUNES19, 9, 0, "cojera"));
+    noDebeProgramarse("Consulta a las 8:30, antes de abrir", c, consulta(c, "M002", "V1", LUNES19, 8, 30, "revisión"));
+    debeProgramarse("Consulta de 19:30 a 20:00, termina justo al cierre", c,
+            consulta(c, "M004", "V1", LUNES19, 19, 30, "vómitos"));
+    noDebeProgramarse("Consulta de 19:45 a 20:15, termina después del cierre", c,
+            consulta(c, "M002", "V1", LUNES19, 19, 45, "revisión"));
+    // pasado
+    debeProgramarse("Consulta hoy a las 10:00, justo ahora", c,
+            consulta(c, "M002", "V1", AHORA.toLocalDate(), 10, 0, "revisión"));
+    noDebeProgramarse("Consulta hoy a las 9:30, que ya ha pasado", c,
+            consulta(c, "M004", "V1", AHORA.toLocalDate(), 9, 30, "vómitos"));
+    // especialidad
+    debeProgramarse("Consulta de Kiwi (exótico) con Elena", c,
+            consulta(c, "M003", "V3", LUNES19, 10, 0, "revisión anual"));
+    noDebeProgramarse("Consulta de Kiwi (exótico) con Laura", c,
+            consulta(c, "M003", "V1", MARTES20, 10, 0, "revisión anual"));
+    noDebeProgramarse("Cirugía con Laura, que no es cirujana", c,
+            cirugia(c, "M001", "V1", MARTES20, 9, 0, 60, "quiste"));
+    // cirugía: el día anterior
+    debeProgramarse("Cirugía mañana, sábado 17 (un día antes)", c,
+            cirugia(c, "M004", "V2", AHORA.toLocalDate().plusDays(1), 9, 0, 60, "sutura"));
+    noDebeProgramarse("Cirugía hoy a las 12:00 (no es el día anterior)", c,
+            cirugia(c, "M001", "V2", AHORA.toLocalDate(), 12, 0, 60, "sutura"));
+    // cirugía: termina como muy tarde a las 14:00
+    debeProgramarse("Cirugía de 12:00 a 14:00, termina justo a las 14:00", c,
+            cirugia(c, "M001", "V2", MARTES20, 12, 0, 120, "quiste"));
+    noDebeProgramarse("Cirugía de 12:30 a 14:30", c, cirugia(c, "M002", "V2", MIERCOLES21, 12, 30, 120, "quiste"));
+    // cirugía: de 30 a 240 minutos en tramos de 30
+    debeProgramarse("Cirugía de 240 minutos (la máxima)", c,
+            cirugia(c, "M002", "V2", JUEVES22, 9, 0, 240, "fractura"));
+    noDebeProgramarse("Cirugía de 270 minutos", c, cirugia(c, "M004", "V2", VIERNES23, 9, 0, 270, "fractura"));
+    noDebeProgramarse("Cirugía de 45 minutos (no es un tramo de 30)", c,
+            cirugia(c, "M004", "V2", VIERNES23, 9, 0, 45, "sutura"));
+    // estado de las agendas
+    noDebeProgramarse("Consulta que pisa otra cita del mismo veterinario", c,
+            consulta(c, "M002", "V1", LUNES19, 9, 15, "revisión"));
+    noDebeProgramarse("Segunda cita de Toby con Laura el mismo día", c,
+            consulta(c, "M001", "V1", LUNES19, 12, 0, "revisión"));
+    // el veterinario y la mascota tienen que ser de la clínica
+    Veterinario hugo = new Veterinario("V9", "Hugo Pérez", Especialidad.GENERAL);
+    noDebeProgramarse("Veterinario que no es de la clínica", c,
+            new Consulta(c.buscarMascota("M001"), hugo, MARTES20, LocalTime.of(10, 0), "cojera"));
+    Mascota rex = new Mascota("M009", "Rex", "Eva Gil", Especie.PERRO, LocalDate.of(2021, 5, 5), 20000);
+    noDebeProgramarse("Mascota que no es de la clínica", c,
+            new Consulta(rex, c.buscarVeterinario("V1"), MARTES20, LocalTime.of(10, 0), "cojera"));
 
+    String antes = estado(c);
+    try {
+        c.programar(null, AHORA);
+        comprobar("programar(null, ahora)", false);
+    } catch (ArgumentoException e) {
+        comprobar("programar(null, ahora) (" + e.getMessage() + ")", estado(c).equals(antes));
+    }
+    try {
+        c.programar(consulta(c, "M001", "V1", MARTES20, 10, 0, "cojera"), null);
+        comprobar("programar(cita, null)", false);
+    } catch (ArgumentoException e) {
+        comprobar("programar(cita, null) (" + e.getMessage() + ")", estado(c).equals(antes));
+    }
+    CitaVeterinaria terminada = consulta(c, "M001", "V1", MARTES20, 10, 0, "cojera");
+    terminada.terminar(Resultado.CANCELADA, "");
+    try {
+        c.programar(terminada, AHORA);
+        comprobar("programar una cita ya terminada", false);
+    } catch (ArgumentoException e) {
+        comprobar("programar una cita ya terminada (" + e.getMessage() + ")", estado(c).equals(antes));
+    }
+}
