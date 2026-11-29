@@ -20,6 +20,7 @@ void main() {
         pruebasDatos();
         pruebasConsultasDeCitas();
         pruebasProgramar();
+        pruebasDesenlace();
     } catch (Exception e) {
         fallos++;
         IO.println("Error inesperado: " + e);
@@ -94,6 +95,23 @@ void noDebeProgramarse(String descripcion, Clinica c, CitaVeterinaria cita) {
     } catch (Exception e) {
         comprobar(descripcion + " lanza " + e + " en vez de ClinicaException", false);
     }
+}
+
+// Escenario del apartado 7: se programan las 5 citas, se cancela la 5 y se terminan las demás
+Clinica escenario() throws ArgumentoException, ClinicaException {
+    Clinica c = clinicaDeEjemplo();
+    c.programar(consulta(c, "M001", "V1", LUNES19, 9, 0, "cojera"), AHORA);
+    c.programar(consulta(c, "M003", "V3", LUNES19, 10, 0, "revisión anual"), AHORA);
+    c.programar(cirugia(c, "M001", "V2", MARTES20, 9, 0, 120, "extirpación de un quiste"), AHORA);
+    c.programar(consulta(c, "M004", "V1", MIERCOLES21, 11, 0, "vómitos"), AHORA);
+    c.programar(consulta(c, "M002", "V1", JUEVES22, 12, 0, "pérdida de apetito"), AHORA);
+    c.cancelar("V1", "M002", JUEVES22, LocalDateTime.of(2026, 10, 21, 9, 0));
+    LocalDateTime viernes = LocalDateTime.of(2026, 10, 23, 9, 0);
+    c.atender("V1", "M001", LUNES19, "Esguince leve, reposo", viernes);
+    c.atender("V3", "M003", LUNES19, "Sano", viernes);
+    c.atender("V2", "M001", MARTES20, "Sin complicaciones", viernes);
+    c.noPresentado("V1", "M004", MIERCOLES21, viernes);
+    return c;
 }
 
 void pruebasDatos() throws Exception {
@@ -318,5 +336,107 @@ void pruebasProgramar() throws Exception {
         comprobar("programar una cita ya terminada", false);
     } catch (ArgumentoException e) {
         comprobar("programar una cita ya terminada (" + e.getMessage() + ")", estado(c).equals(antes));
+    }
+}
+
+void pruebasDesenlace() throws Exception {
+    IO.println("\n--- Atender, no presentado y cancelar ---");
+    Clinica c = clinicaDeEjemplo();
+    c.programar(consulta(c, "M001", "V1", LUNES19, 9, 0, "cojera"), AHORA);
+    c.programar(cirugia(c, "M001", "V2", MARTES20, 9, 0, 120, "quiste"), AHORA);
+    c.programar(consulta(c, "M004", "V1", MIERCOLES21, 11, 0, "vómitos"), AHORA);
+    c.programar(consulta(c, "M002", "V1", JUEVES22, 12, 0, "pérdida de apetito"), AHORA);
+
+    CitaVeterinaria atendida = c.atender("v1", "m001", LUNES19, "Esguince leve, reposo",
+            LocalDateTime.of(2026, 10, 19, 9, 0));
+    comprobar("Atender justo a la hora de inicio: ATENDIDA, con notas y 35,00 €",
+            atendida.getResultado() == Resultado.ATENDIDA && atendida.getNotas().equals("Esguince leve, reposo")
+                    && atendida.ingreso() == 3500);
+    comprobar("La cita atendida sale de la agenda y entra en el historial",
+            !c.buscarVeterinario("V1").getAgenda().tieneCita("M001", LUNES19)
+                    && c.getHistorial().contains(atendida));
+    CitaVeterinaria operada = c.atender("V2", "M001", MARTES20, "", LocalDateTime.of(2026, 10, 23, 9, 0));
+    comprobar("Atender la cirugía con notas vacías: 222,00 €", operada.ingreso() == 22200);
+    CitaVeterinaria noVino = c.noPresentado("V1", "M004", MIERCOLES21, LocalDateTime.of(2026, 10, 21, 11, 5));
+    comprobar("No presentado: NO_PRESENTADO, 0 € y pasa al historial",
+            noVino.getResultado() == Resultado.NO_PRESENTADO && noVino.ingreso() == 0
+                    && c.getHistorial().size() == 3);
+    CitaVeterinaria cancelada = c.cancelar("V1", "M002", JUEVES22, LocalDateTime.of(2026, 10, 22, 11, 59));
+    comprobar("Cancelar un minuto antes de empezar: CANCELADA, 0 € y pasa al historial",
+            cancelada.getResultado() == Resultado.CANCELADA && cancelada.ingreso() == 0
+                    && c.getHistorial().size() == 4 && c.citasDe("M002").isEmpty());
+
+    Clinica e = escenario();
+    int total = 0;
+    for (CitaVeterinaria cita : e.getHistorial()) {
+        total = total + cita.ingreso();
+    }
+    comprobar("Escenario del apartado 7: 5 citas en el historial, agendas vacías y 292,00 €",
+            e.getHistorial().size() == 5 && e.citasEntre(LUNES19, DOMINGO25).isEmpty() && total == 29200);
+
+    // lo que no se puede hacer
+    Clinica d = clinicaDeEjemplo();
+    d.programar(consulta(d, "M001", "V1", LUNES19, 9, 0, "cojera"), AHORA);
+    String antes = estado(d);
+    try {
+        d.atender("V1", "M001", LUNES19, "", LocalDateTime.of(2026, 10, 19, 8, 59));
+        comprobar("Atender una cita que aún no ha empezado", false);
+    } catch (ClinicaException ex) {
+        comprobar("Atender una cita que aún no ha empezado (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+    try {
+        d.noPresentado("V1", "M001", LUNES19, AHORA);
+        comprobar("Marcar como no presentada una cita que aún no ha empezado", false);
+    } catch (ClinicaException ex) {
+        comprobar("Marcar como no presentada una cita que aún no ha empezado (" + ex.getMessage() + ")",
+                estado(d).equals(antes));
+    }
+    try {
+        d.cancelar("V1", "M001", LUNES19, LocalDateTime.of(2026, 10, 19, 9, 0));
+        comprobar("Cancelar una cita que ya ha empezado", false);
+    } catch (ClinicaException ex) {
+        comprobar("Cancelar una cita que ya ha empezado (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+    try {
+        d.atender("V1", "M002", LUNES19, "", LocalDateTime.of(2026, 10, 19, 12, 0));
+        comprobar("Atender una cita que no existe", false);
+    } catch (ClinicaException ex) {
+        comprobar("Atender una cita que no existe (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+    try {
+        d.cancelar("V9", "M001", LUNES19, AHORA);
+        comprobar("Cancelar con un veterinario que no existe", false);
+    } catch (ClinicaException ex) {
+        comprobar("Cancelar con un veterinario que no existe (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+    try {
+        d.atender("V1", "M001", LUNES19, null, LocalDateTime.of(2026, 10, 19, 9, 0));
+        comprobar("Atender con notas null", false);
+    } catch (ArgumentoException ex) {
+        comprobar("Atender con notas null (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+    try {
+        d.cancelar(null, "M001", LUNES19, AHORA);
+        comprobar("Cancelar con veterinario null", false);
+    } catch (ArgumentoException ex) {
+        comprobar("Cancelar con veterinario null (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+    try {
+        d.noPresentado("V1", null, LUNES19, AHORA);
+        comprobar("No presentado con mascota null", false);
+    } catch (ArgumentoException ex) {
+        comprobar("No presentado con mascota null (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+    try {
+        d.atender("V1", "M001", null, "", AHORA);
+        comprobar("Atender con fecha null", false);
+    } catch (ArgumentoException ex) {
+        comprobar("Atender con fecha null (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+    try {
+        d.cancelar("V1", "M001", LUNES19, null);
+        comprobar("Cancelar con ahora null", false);
+    } catch (ArgumentoException ex) {
+        comprobar("Cancelar con ahora null (" + ex.getMessage() + ")", estado(d).equals(antes));
     }
 }
