@@ -74,12 +74,12 @@ Veterinario elena() throws ArgumentoException {
     return new Veterinario("V3", "Elena Sanz", Especialidad.EXOTICOS);
 }
 
-// La cita tiene que cumplir las normas: si salta ClinicaException, la prueba falla
+// La cita tiene que cumplir las normas: si salta una excepción, la prueba falla
 void debeCumplir(String descripcion, CitaVeterinaria c) {
     try {
         c.comprobarNormas(AHORA);
         comprobar(descripcion, true);
-    } catch (ClinicaException e) {
+    } catch (Exception e) {
         comprobar(descripcion + " (" + e.getMessage() + ")", false);
     }
 }
@@ -91,6 +91,8 @@ void debeFallar(String descripcion, CitaVeterinaria c) {
         comprobar(descripcion, false);
     } catch (ClinicaException e) {
         comprobar(descripcion + " (" + e.getMessage() + ")", true);
+    } catch (ArgumentoException e) {
+        comprobar(descripcion + " lanza ArgumentoException en vez de ClinicaException", false);
     }
 }
 
@@ -317,6 +319,12 @@ void pruebasNormasComunes() throws Exception {
             new Consulta(toby(), pablo(), LUNES19, LocalTime.of(10, 0), "cojera"));
     debeFallar("Cirugía con Laura, que no es cirujana",
             new Cirugia(toby(), v1, MARTES20, LocalTime.of(9, 0), 120, "extirpación de un quiste"));
+    try {
+        new Consulta(toby(), v1, LUNES19, LocalTime.of(9, 0), "cojera").comprobarNormas(null);
+        comprobar("comprobarNormas con ahora null", false);
+    } catch (ArgumentoException e) {
+        comprobar("comprobarNormas con ahora null (" + e.getMessage() + ")", true);
+    }
 }
 
 void pruebasNormasCirugia() throws Exception {

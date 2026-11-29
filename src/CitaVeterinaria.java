@@ -108,9 +108,13 @@ public abstract class CitaVeterinaria extends Cita {
      * se puedan saltar las normas comunes.
      *
      * @param ahora fecha y hora actuales
-     * @throws ClinicaException con el motivo si alguna norma no se cumple
+     * @throws ArgumentoException si ahora es null
+     * @throws ClinicaException   con el motivo si alguna norma no se cumple
      */
-    public final void comprobarNormas(LocalDateTime ahora) throws ClinicaException {
+    public final void comprobarNormas(LocalDateTime ahora) throws ArgumentoException, ClinicaException {
+        if (ahora == null) {
+            throw new ArgumentoException("La fecha y hora actuales no pueden ser null");
+        }
         if (!Clinica.abre(getFecha())) {
             throw new ClinicaException("La clínica cierra los domingos");
         }
