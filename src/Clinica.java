@@ -158,4 +158,81 @@ public class Clinica {
     public ArrayList<CitaVeterinaria> getHistorial() {
         return new ArrayList<>(historial);
     }
+
+
+    /**
+     * Citas pendientes de todos los veterinarios entre dos fechas, ambas incluidas.
+     *
+     * @param desde primer día
+     * @param hasta último día
+     * @return lista nueva con las citas, veterinario a veterinario
+     * @throws ArgumentoException si alguna fecha es null o desde es posterior a hasta
+     */
+    public ArrayList<CitaVeterinaria> citasEntre(LocalDate desde, LocalDate hasta) throws ArgumentoException {
+        comprobarPeriodo(desde, hasta);
+        ArrayList<CitaVeterinaria> lista = new ArrayList<>();
+        for (Veterinario v : veterinarios) {
+            for (Cita c : v.getAgenda().getCitasEntre(desde, hasta)) {
+                // en las agendas de la clínica solo hay citas veterinarias, pero lo comprobamos
+                if (c instanceof CitaVeterinaria) {
+                    lista.add((CitaVeterinaria) c);
+                }
+            }
+        }
+        return lista;
+    }
+
+    /**
+     * Citas pendientes de una mascota con todos los veterinarios.
+     *
+     * @param idMascota identificador de la mascota (sin distinguir mayúsculas)
+     * @return lista nueva con sus citas pendientes
+     * @throws ArgumentoException si el identificador es null
+     */
+    public ArrayList<CitaVeterinaria> citasDe(String idMascota) throws ArgumentoException {
+        if (idMascota == null) {
+            throw new ArgumentoException("El identificador no puede ser null");
+        }
+        ArrayList<CitaVeterinaria> lista = new ArrayList<>();
+        for (Veterinario v : veterinarios) {
+            Agenda agenda = v.getAgenda();
+            for (int i = 0; i < agenda.getNumCitas(); i++) {
+                Cita c = agenda.getCitaEn(i);
+                if (c instanceof CitaVeterinaria && c.getCliente().equalsIgnoreCase(idMascota)) {
+                    lista.add((CitaVeterinaria) c);
+                }
+            }
+        }
+        return lista;
+    }
+
+    /**
+     * Citas del historial con fecha entre dos días, ambos incluidos.
+     *
+     * @param desde primer día
+     * @param hasta último día
+     * @return lista nueva con esas citas, en el orden del historial
+     * @throws ArgumentoException si alguna fecha es null o desde es posterior a hasta
+     */
+    public ArrayList<CitaVeterinaria> historialEntre(LocalDate desde, LocalDate hasta) throws ArgumentoException {
+        comprobarPeriodo(desde, hasta);
+        ArrayList<CitaVeterinaria> lista = new ArrayList<>();
+        for (CitaVeterinaria c : historial) {
+            if (!c.getFecha().isBefore(desde) && !c.getFecha().isAfter(hasta)) {
+                lista.add(c);
+            }
+        }
+        return lista;
+    }
+
+    // ---------- métodos auxiliares ----------
+
+    private void comprobarPeriodo(LocalDate desde, LocalDate hasta) throws ArgumentoException {
+        if (desde == null || hasta == null) {
+            throw new ArgumentoException("Las fechas no pueden ser null");
+        }
+        if (desde.isAfter(hasta)) {
+            throw new ArgumentoException("La fecha inicial no puede ser posterior a la final");
+        }
+    }
 }

@@ -18,6 +18,7 @@ int fallos = 0;
 void main() {
     try {
         pruebasDatos();
+        pruebasConsultasDeCitas();
     } catch (Exception e) {
         fallos++;
         IO.println("Error inesperado: " + e);
@@ -47,6 +48,20 @@ Clinica clinicaDeEjemplo() throws ArgumentoException, ClinicaException {
     c.addMascota(new Mascota("M004", "Luna", "Diego Martín", Especie.PERRO, LocalDate.of(2025, 2, 20), 8000));
     return c;
 }
+
+// Para crear citas más rápido con los datos de la clínica
+Consulta consulta(Clinica c, String idMascota, String codigoVet, LocalDate fecha, int hora, int minuto,
+                  String motivo) throws ArgumentoException {
+    return new Consulta(c.buscarMascota(idMascota), c.buscarVeterinario(codigoVet), fecha,
+            LocalTime.of(hora, minuto), motivo);
+}
+
+Cirugia cirugia(Clinica c, String idMascota, String codigoVet, LocalDate fecha, int hora, int minuto,
+                int duracion, String intervencion) throws ArgumentoException {
+    return new Cirugia(c.buscarMascota(idMascota), c.buscarVeterinario(codigoVet), fecha,
+            LocalTime.of(hora, minuto), duracion, intervencion);
+}
+
 
 void pruebasDatos() throws Exception {
     IO.println("--- Veterinarios y mascotas ---");
@@ -128,4 +143,72 @@ void pruebasDatos() throws Exception {
         comprobar("buscarMascota(null) (" + e.getMessage() + ")", true);
     }
 }
+void pruebasConsultasDeCitas() throws Exception {
+    IO.println("\n--- citasEntre, citasDe e historialEntre ---");
+    Clinica c = clinicaDeEjemplo();
+    // reservamos directamente en las agendas (las normas se prueban con programar)
+    c.buscarVeterinario("V1").getAgenda().reservar(consulta(c, "M001", "V1", LUNES19, 9, 0, "cojera"));
+    c.buscarVeterinario("V3").getAgenda().reservar(consulta(c, "M003", "V3", LUNES19, 10, 0, "revisión anual"));
+    c.buscarVeterinario("V2").getAgenda().reservar(cirugia(c, "M001", "V2", MARTES20, 9, 0, 120, "quiste"));
+    c.buscarVeterinario("V1").getAgenda().reservar(consulta(c, "M004", "V1", JUEVES22, 11, 0, "vómitos"));
+    comprobar("citasEntre(lunes 19, martes 20): 3 citas de varios veterinarios",
+            c.citasEntre(LUNES19, MARTES20).size() == 3);
+    comprobar("citasEntre de un solo día y de un periodo sin citas",
+            c.citasEntre(JUEVES22, JUEVES22).size() == 1 && c.citasEntre(VIERNES23, DOMINGO25).isEmpty());
+    comprobar("citasDe(\"m001\"): las 2 citas pendientes de Toby",
+            c.citasDe("m001").size() == 2 && c.citasDe("M002").isEmpty());
+    c.citasEntre(LUNES19, JUEVES22).clear();
+    comprobar("citasEntre devuelve una lista nueva", c.citasEntre(LUNES19, JUEVES22).size() == 4);
+
+    CitaVeterinaria vieja = consulta(c, "M002", "V1", LocalDate.of(2026, 10, 5), 9, 0, "revisión");
+    vieja.terminar(Resultado.ATENDIDA, "");
+    CitaVeterinaria lunes = consulta(c, "M002", "V1", LUNES19, 12, 0, "vacuna");
+    lunes.terminar(Resultado.CANCELADA, "");
+    CitaVeterinaria domingo = consulta(c, "M004", "V1", DOMINGO25, 10, 0, "revisión");
+    domingo.terminar(Resultado.NO_PRESENTADO, "");
+    c.addHistorial(vieja);
+    c.addHistorial(lunes);
+    c.addHistorial(domingo);
+    comprobar("historialEntre(19, 25): ambas fechas incluidas",
+            c.historialEntre(LUNES19, DOMINGO25).size() == 2 && c.historialEntre(LUNES19, LUNES19).size() == 1);
+    comprobar("historialEntre de un periodo sin citas", c.historialEntre(MARTES20, SABADO24).isEmpty());
+
+    try {
+        c.citasEntre(MARTES20, LUNES19);
+        comprobar("citasEntre con desde posterior a hasta", false);
+    } catch (ArgumentoException e) {
+        comprobar("citasEntre con desde posterior a hasta (" + e.getMessage() + ")", true);
+    }
+    try {
+        c.citasEntre(null, LUNES19);
+        comprobar("citasEntre con una fecha null", false);
+    } catch (ArgumentoException e) {
+        comprobar("citasEntre con una fecha null (" + e.getMessage() + ")", true);
+    }
+    try {
+        c.citasDe(null);
+        comprobar("citasDe(null)", false);
+    } catch (ArgumentoException e) {
+        comprobar("citasDe(null) (" + e.getMessage() + ")", true);
+    }
+    try {
+        c.historialEntre(LUNES19, null);
+        comprobar("historialEntre con una fecha null", false);
+    } catch (ArgumentoException e) {
+        comprobar("historialEntre con una fecha null (" + e.getMessage() + ")", true);
+    }
+    try {
+        c.historialEntre(DOMINGO25, LUNES19);
+        comprobar("historialEntre con desde posterior a hasta", false);
+    } catch (ArgumentoException e) {
+        comprobar("historialEntre con desde posterior a hasta (" + e.getMessage() + ")", true);
+    }
+    try {
+        new Clinica("Otra").citasEntre(LUNES19, null);
+        comprobar("citasEntre con fecha null en una clínica sin veterinarios", false);
+    } catch (ArgumentoException e) {
+        comprobar("citasEntre con fecha null en una clínica sin veterinarios (" + e.getMessage() + ")", true);
+    }
+}
+
 
