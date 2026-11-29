@@ -346,6 +346,22 @@ public class Clinica {
         return lista;
     }
 
+    /**
+     * Da formato de euros a un importe en céntimos: 1250 da "12,50 €".
+     *
+     * @param centimos importe en céntimos (puede ser negativo)
+     * @return el importe con dos decimales y el símbolo del euro
+     */
+    public static String euros(int centimos) {
+        String signo = "";
+        long c = centimos;   // long para que el valor absoluto del int más pequeño no se desborde
+        if (c < 0) {
+            signo = "-";
+            c = -c;
+        }
+        return signo + c / 100 + "," + String.format("%02d", c % 100) + " €";
+    }
+
     // ---------- métodos auxiliares ----------
 
     // Código común de cancelar, atender y noPresentado
