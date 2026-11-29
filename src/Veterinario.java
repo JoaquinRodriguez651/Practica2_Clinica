@@ -61,8 +61,12 @@ public class Veterinario implements Serializable {
      *
      * @param requerida especialidad que exige la cita
      * @return true si la puede atender
+     * @throws ArgumentoException si la especialidad es null
      */
-    public boolean puedeAtender(Especialidad requerida) {
+    public boolean puedeAtender(Especialidad requerida) throws ArgumentoException {
+        if (requerida == null) {
+            throw new ArgumentoException("La especialidad no puede ser null");
+        }
         return requerida == Especialidad.GENERAL || requerida == especialidad;
     }
 

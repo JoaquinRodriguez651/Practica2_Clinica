@@ -161,12 +161,18 @@ void pruebasEdad() throws Exception {
     }
 }
 
-void pruebasHorarioClinica() {
+void pruebasHorarioClinica() throws Exception {
     IO.println("\n--- Horario de la clínica ---");
     comprobar("La clínica abre a las 9:00 y cierra a las 20:00",
             Clinica.APERTURA.equals(LocalTime.of(9, 0)) && Clinica.CIERRE.equals(LocalTime.of(20, 0)));
     comprobar("Abre de lunes a sábado", Clinica.abre(LUNES19) && Clinica.abre(SABADO24));
     comprobar("Cierra los domingos", !Clinica.abre(DOMINGO25));
+    try {
+        Clinica.abre(null);
+        comprobar("abre con fecha null", false);
+    } catch (ArgumentoException e) {
+        comprobar("abre con fecha null (" + e.getMessage() + ")", true);
+    }
 }
 
 void pruebasVeterinario() throws Exception {
@@ -208,6 +214,12 @@ void pruebasPuedeAtender() throws Exception {
     comprobar("Solo la especialista en exóticos puede atender exóticos",
             exoticos.puedeAtender(Especialidad.EXOTICOS) && !general.puedeAtender(Especialidad.EXOTICOS)
                     && !cirujano.puedeAtender(Especialidad.EXOTICOS));
+    try {
+        general.puedeAtender(null);
+        comprobar("puedeAtender con especialidad null", false);
+    } catch (ArgumentoException e) {
+        comprobar("puedeAtender con especialidad null (" + e.getMessage() + ")", true);
+    }
 }
 
 void pruebasConsulta() throws Exception {

@@ -21,8 +21,12 @@ public class Clinica {
      *
      * @param fecha día que se consulta
      * @return false si es domingo, true en otro caso
+     * @throws ArgumentoException si la fecha es null
      */
-    public static boolean abre(LocalDate fecha) {
+    public static boolean abre(LocalDate fecha) throws ArgumentoException {
+        if (fecha == null) {
+            throw new ArgumentoException("La fecha no puede ser null");
+        }
         return fecha.getDayOfWeek() != DayOfWeek.SUNDAY;
     }
 }
