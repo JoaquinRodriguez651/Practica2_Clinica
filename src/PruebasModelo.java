@@ -302,6 +302,12 @@ void pruebasCirugia() throws Exception {
     } catch (ArgumentoException e) {
         comprobar("Cirugía sin intervención (" + e.getMessage() + ")", true);
     }
+    // Con un peso enorme 150 * peso no cabe en un int. Tiene que salir positivo y bien calculado:
+    // 2147483647 g -> 150 * 2147483647 / 1000 = 322122547 céntimos de anestesia + 4500 de 30 min
+    Mascota pesada = new Mascota("M999", "Gigante", "Ana", Especie.PERRO, LocalDate.of(2020, 1, 1),
+            Integer.MAX_VALUE);
+    CitaVeterinaria gigante = new Cirugia(pesada, v2, MARTES20, LocalTime.of(9, 0), 30, "revisión");
+    comprobar("Cirugía con peso Integer.MAX_VALUE: precio 322127047 céntimos", gigante.precio() == 322127047);
 }
 
 void pruebasNormasComunes() throws Exception {

@@ -53,7 +53,9 @@ public class Cirugia extends CitaVeterinaria {
      */
     @Override
     public int precio() {
-        return PRECIO_HORA * getDuracion() / 60 + ANESTESIA_POR_KG * getMascota().getPeso() / 1000;
+        // el peso va en gramos y puede ser muy grande, así que esa cuenta la hacemos en long
+        long anestesia = (long) ANESTESIA_POR_KG * getMascota().getPeso() / 1000;
+        return PRECIO_HORA * getDuracion() / 60 + (int) anestesia;
     }
 
     /** @return "Cirugía" */
