@@ -6,6 +6,7 @@ final String NOMBRE = "Clínica Veterinaria";
 final Path DATOS = Path.of("datos");
 // STRICT hace que una fecha imposible como 31/02/2026 dé error en vez de cambiarse por 28/02
 final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
+final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("H:mm").withResolverStyle(ResolverStyle.STRICT);
 
 Clinica clinica;
 
@@ -40,6 +41,11 @@ void mostrarMenu() {
     IO.println(" 1. Ver veterinarios");
     IO.println(" 2. Ver mascotas");
     IO.println(" 3. Dar de alta una mascota");
+    IO.println(" 4. Ver la agenda de un veterinario");
+    IO.println(" 5. Pedir cita");
+    IO.println(" 6. Cancelar una cita");
+    IO.println(" 7. Atender una cita");
+    IO.println(" 8. Marcar como no presentada");
     IO.println(" 0. Guardar y salir");
 }
 
@@ -49,6 +55,11 @@ boolean ejecutar(int opcion) throws ClinicaException, ArgumentoException, IOExce
         case 1 -> verVeterinarios();
         case 2 -> verMascotas();
         case 3 -> altaMascota();
+        case 4 -> verAgenda();
+        case 5 -> pedirCita();
+        case 6 -> cancelarCita();
+        case 7 -> atenderCita();
+        case 8 -> marcarNoPresentada();
         case 0 -> {
             GestorFicheros.guardar(clinica, DATOS);
             IO.println("Datos guardados en " + DATOS.resolve(GestorFicheros.FICHERO));
@@ -129,6 +140,72 @@ void altaMascota() throws ArgumentoException, ClinicaException {
     IO.println("Mascota dada de alta");
 }
 
+// ---------- opciones 4 a 8 ----------
+
+void verAgenda() throws ArgumentoException, ClinicaException {
+    Veterinario v = pedirVeterinario();
+    LocalDate fecha = leerFecha("Fecha (dd/mm/aaaa): ");
+    if (!Clinica.abre(fecha)) {
+        IO.println("La clínica cierra los domingos");
+        return;
+    }
+    ArrayList<Cita> citas = v.getAgenda().getCitasDel(fecha);
+    IO.println("Agenda de " + v.getNombre() + " el " + fecha(fecha) + ":");
+    if (citas.isEmpty()) {
+        IO.println("  No hay citas");
+    }
+    for (Cita c : citas) {
+        IO.println("  " + c);
+    }
+    IO.println("Tiempo libre: " + v.getAgenda().getTiempoLibre(fecha) + " min");
+}
+
+void pedirCita() throws ArgumentoException, ClinicaException {
+    int tipo = leerOpcion("Tipo de cita (1. Consulta, 2. Cirugía): ", 1, 2);
+    Veterinario v = pedirVeterinario();
+    Mascota m = pedirMascota();
+    LocalDate fecha = leerFecha("Fecha (dd/mm/aaaa): ");
+    LocalTime hora = leerHora("Hora (hh:mm): ");
+    CitaVeterinaria cita;
+    if (tipo == 1) {
+        String motivo = leerTextoObligatorio("Motivo: ");
+        cita = new Consulta(m, v, fecha, hora, motivo);
+    } else {
+        int duracion = leerEntero("Duración en minutos: ");
+        String intervencion = leerTextoObligatorio("Intervención: ");
+        cita = new Cirugia(m, v, fecha, hora, duracion, intervencion);
+    }
+    clinica.programar(cita, LocalDateTime.now());
+    IO.println("Cita programada el " + fecha(fecha) + ": " + cita);
+    IO.println("Precio: " + Clinica.euros(cita.precio()));
+}
+
+void cancelarCita() throws ArgumentoException, ClinicaException {
+    String codigo = leerTextoObligatorio("Código del veterinario: ");
+    String id = leerTextoObligatorio("Identificador de la mascota: ");
+    LocalDate fecha = leerFecha("Fecha (dd/mm/aaaa): ");
+    CitaVeterinaria cita = clinica.cancelar(codigo, id, fecha, LocalDateTime.now());
+    IO.println("Cita cancelada: " + cita);
+}
+
+void atenderCita() throws ArgumentoException, ClinicaException {
+    String codigo = leerTextoObligatorio("Código del veterinario: ");
+    String id = leerTextoObligatorio("Identificador de la mascota: ");
+    LocalDate fecha = leerFecha("Fecha (dd/mm/aaaa): ");
+    String notas = leerTexto("Notas (puede quedar vacío): ");
+    CitaVeterinaria cita = clinica.atender(codigo, id, fecha, notas, LocalDateTime.now());
+    IO.println("Cita atendida: " + cita);
+    IO.println("Importe: " + Clinica.euros(cita.ingreso()));
+}
+
+void marcarNoPresentada() throws ArgumentoException, ClinicaException {
+    String codigo = leerTextoObligatorio("Código del veterinario: ");
+    String id = leerTextoObligatorio("Identificador de la mascota: ");
+    LocalDate fecha = leerFecha("Fecha (dd/mm/aaaa): ");
+    CitaVeterinaria cita = clinica.noPresentado(codigo, id, fecha, LocalDateTime.now());
+    IO.println("Cita marcada como no presentada: " + cita);
+}
+
 // ---------- pedir datos al usuario ----------
 
 // Lee una línea. Si se cierra la entrada (Ctrl+D), guarda y termina para no quedarse en un bucle
@@ -191,6 +268,16 @@ LocalDate leerFecha(String mensaje) {
     }
 }
 
+LocalTime leerHora(String mensaje) {
+    while (true) {
+        try {
+            return LocalTime.parse(leerTexto(mensaje), FORMATO_HORA);
+        } catch (DateTimeParseException e) {
+            IO.println("Hora no válida. Escríbela como hh:mm, por ejemplo 9:30");
+        }
+    }
+}
+
 // Muestra los valores del enumerado y pide uno por su número
 Especie elegirEspecie() {
     Especie[] especies = Especie.values();
@@ -200,7 +287,29 @@ Especie elegirEspecie() {
     return especies[leerOpcion("Especie: ", 1, especies.length) - 1];
 }
 
+Veterinario pedirVeterinario() throws ArgumentoException, ClinicaException {
+    String codigo = leerTextoObligatorio("Código del veterinario: ");
+    Veterinario v = clinica.buscarVeterinario(codigo);
+    if (v == null) {
+        throw new ClinicaException("No existe el veterinario " + codigo);
+    }
+    return v;
+}
+
+Mascota pedirMascota() throws ArgumentoException, ClinicaException {
+    String id = leerTextoObligatorio("Identificador de la mascota: ");
+    Mascota m = clinica.buscarMascota(id);
+    if (m == null) {
+        throw new ClinicaException("No existe la mascota " + id);
+    }
+    return m;
+}
+
 // ---------- formato ----------
+
+String fecha(LocalDate f) {
+    return String.format("%1$td/%1$tm/%1$tY", f);
+}
 
 // 1800 gramos como "1,8 kg"
 String kilos(int gramos) {
