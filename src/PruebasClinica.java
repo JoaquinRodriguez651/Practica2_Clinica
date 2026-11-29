@@ -21,6 +21,7 @@ void main() {
         pruebasConsultasDeCitas();
         pruebasProgramar();
         pruebasDesenlace();
+        pruebasPrimerHueco();
     } catch (Exception e) {
         fallos++;
         IO.println("Error inesperado: " + e);
@@ -438,5 +439,45 @@ void pruebasDesenlace() throws Exception {
         comprobar("Cancelar con ahora null", false);
     } catch (ArgumentoException ex) {
         comprobar("Cancelar con ahora null (" + ex.getMessage() + ")", estado(d).equals(antes));
+    }
+}
+
+void pruebasPrimerHueco() throws Exception {
+    IO.println("\n--- Primer hueco entre varios veterinarios ---");
+    Clinica c = clinicaDeEjemplo();
+    c.programar(consulta(c, "M001", "V1", LUNES19, 9, 0, "cojera"), AHORA);
+    comprobar("General, 30 min: Laura está ocupada a las 9:00, así que Pablo (empata con Elena y va antes)",
+            c.veterinarioConPrimerHueco(Especialidad.GENERAL, LUNES19, 30).getCodigo().equals("V2"));
+    c.programar(consulta(c, "M002", "V2", LUNES19, 9, 0, "revisión"), AHORA);
+    c.programar(consulta(c, "M004", "V3", LUNES19, 9, 0, "vómitos"), AHORA);
+    Veterinario v = c.veterinarioConPrimerHueco(Especialidad.GENERAL, LUNES19, 30);
+    comprobar("Si los tres empiezan ocupados, gana el primero que queda libre (Laura a las 9:30)",
+            v.getCodigo().equals("V1") && v.getAgenda().primerHueco(LUNES19, 30).equals(LocalTime.of(9, 30)));
+    comprobar("Cirugía: solo puede Pablo",
+            c.veterinarioConPrimerHueco(Especialidad.CIRUGIA, LUNES19, 60).getCodigo().equals("V2"));
+    comprobar("Exóticos: solo puede Elena",
+            c.veterinarioConPrimerHueco(Especialidad.EXOTICOS, LUNES19, 45).getCodigo().equals("V3"));
+    comprobar("El domingo devuelve null", c.veterinarioConPrimerHueco(Especialidad.GENERAL, DOMINGO25, 30) == null);
+    comprobar("Si nadie tiene hueco devuelve null (los tres tienen ya una cita y no caben 11 h)",
+            c.veterinarioConPrimerHueco(Especialidad.GENERAL, LUNES19, 660) == null);
+    comprobar("Un día sin citas: Laura a las 9:00",
+            c.veterinarioConPrimerHueco(Especialidad.GENERAL, MARTES20, 660).getCodigo().equals("V1"));
+    try {
+        c.veterinarioConPrimerHueco(null, LUNES19, 30);
+        comprobar("veterinarioConPrimerHueco con especialidad null", false);
+    } catch (ArgumentoException e) {
+        comprobar("veterinarioConPrimerHueco con especialidad null (" + e.getMessage() + ")", true);
+    }
+    try {
+        c.veterinarioConPrimerHueco(Especialidad.GENERAL, null, 30);
+        comprobar("veterinarioConPrimerHueco con fecha null", false);
+    } catch (ArgumentoException e) {
+        comprobar("veterinarioConPrimerHueco con fecha null (" + e.getMessage() + ")", true);
+    }
+    try {
+        c.veterinarioConPrimerHueco(Especialidad.GENERAL, LUNES19, 0);
+        comprobar("veterinarioConPrimerHueco con duración 0", false);
+    } catch (ArgumentoException e) {
+        comprobar("veterinarioConPrimerHueco con duración 0 (" + e.getMessage() + ")", true);
     }
 }
